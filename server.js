@@ -862,10 +862,25 @@ async function sendEmail(to, subject, html, attachments = []) {
   // Option 1: Google Apps Script Webhook (Port 443 HTTPS - Uses real Gmail account, completely free!)
   if (process.env.GMAIL_WEBHOOK_URL) {
     try {
+      const gPayload = { to, subject, html };
+      if (attachments && attachments.length > 0) {
+        gPayload.attachments = attachments.map(att => {
+          let base64Content = '';
+          if (att.content && Buffer.isBuffer(att.content)) {
+            base64Content = att.content.toString('base64');
+          } else if (att.path && fs.existsSync(att.path)) {
+            base64Content = fs.readFileSync(att.path).toString('base64');
+          }
+          return {
+            name: att.filename || 'documento.pdf',
+            content: base64Content
+          };
+        }).filter(a => a.content);
+      }
       const gRes = await fetch(process.env.GMAIL_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to, subject, html })
+        body: JSON.stringify(gPayload)
       });
       if (gRes.ok) {
         console.log('[Email Google Script HTTPS] Inviata con successo a:', to);
@@ -2270,6 +2285,60 @@ app.post('/api/admin/create-invoice', async (req, res) => {
 // GET /api/admin/invoices
 app.get('/api/admin/invoices', (req, res) => {
   res.json(loadFatture().reverse());
+});
+
+// POST /api/admin/invoices/:invoiceNumber/resend
+app.post('/api/admin/invoices/:invoiceNumber/resend', async (req, res) => {
+  try {
+    const { invoiceNumber } = req.params;
+    const fatture = loadFatture();
+    const invoice = fatture.find(f => f.invoiceNumber === invoiceNumber);
+    if (!invoice) return res.status(404).json({ error: 'Fattura o ricevuta non trovata.' });
+
+    const pdfPath = path.join(FATTURE_DIR, invoice.pdfFile);
+    if (!fs.existsSync(pdfPath)) {
+      return res.status(404).json({ error: 'File PDF della ricevuta non trovato sul server.' });
+    }
+
+    const pdfBuffer = fs.readFileSync(pdfPath);
+    const selectedType = invoice.docType || 'ricevuta';
+    const emailHeader = selectedType === 'fattura' ? '🧾 Fattura Elettronica / Ricevuta' : '📄 Ricevuta di Pagamento';
+    const emailSubject = `${emailHeader} N. ${invoice.invoiceNumber} | CENTRO SERVIZIO STRANIERO`;
+
+    const emailBodyContent = `
+      <p>Gentile <b>${invoice.customerName}</b>,</p>
+      <p>In allegato Le trasmettiamo il documento fiscale relativo ai servizi erogati dallo sportello.</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:16px;border-radius:8px;margin:20px 0;">
+        <p style="margin:3px 0;">Documento: <b>${invoice.invoiceNumber}</b></p>
+        <p style="margin:3px 0;">Totale: <b style="color:#0c2340;font-size:16px;">€ ${(invoice.grandTotal || 0).toFixed(2)}</b></p>
+        <p style="margin:3px 0;">Stato: <b>${invoice.status ? invoice.status.toUpperCase() : 'SALDATA'}</b></p>
+      </div>`;
+
+    const finalHtml = emailBox(
+      emailHeader,
+      `${emailBodyContent}
+       <p>Per qualsiasi informazione rimaniamo a Sua completa disposizione.</p>
+       <p>Cordiali saluti,<br><b>Ufficio Amministrazione — CENTRO SERVIZIO STRANIERO</b></p>`
+    );
+
+    const emailSent = await sendEmail(
+      invoice.customerEmail,
+      emailSubject,
+      finalHtml,
+      [{ filename: invoice.pdfFile, content: pdfBuffer, contentType: 'application/pdf' }]
+    );
+
+    invoice.emailSent = emailSent;
+    saveFatture(fatture);
+
+    if (emailSent) {
+      res.json({ success: true, message: `Email inviata con successo a ${invoice.customerEmail}` });
+    } else {
+      res.status(500).json({ error: 'Invio email fallito. Verifica la configurazione email su Render.' });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // GET /api/files/fattura/:filename (Strict Path Traversal Protection)

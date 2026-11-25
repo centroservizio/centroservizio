@@ -3667,7 +3667,7 @@ async function loadFattureList() {
           <td style="font-size:12px;">${dataCol}</td>
           <td>${metodoDisplay}</td>
           <td><b style="color:var(--gold);font-size:14px;">€ ${(f.grandTotal||0).toFixed(2)}</b></td>
-          <td>${f.emailSent ? '<span style="color:#16a34a;font-weight:700">✅ Inviata</span>' : '<span style="color:#dc2626">❌ Errore</span>'}</td>
+          <td>${f.emailSent ? '<span style="color:#16a34a;font-weight:700">✅ Inviata</span>' : `<span style="color:#dc2626;display:inline-block;margin-bottom:4px;">❌ Errore</span><br><button onclick="reinviaEmailFattura('${f.invoiceNumber}')" class="btn sm" style="background:#0284c7;color:#fff;padding:2px 8px;font-size:11px;border-radius:4px;cursor:pointer;">🔄 Reinvia</button>`}</td>
           <td>
             <a href="/api/files/fattura/${f.pdfFile}" target="_blank" class="btn sm" style="background:var(--primary);color:#fff;padding:4px 10px;font-size:12px;">📄 PDF</a>
           </td>
@@ -3675,6 +3675,24 @@ async function loadFattureList() {
     }).join('');
   } catch(e) {
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#dc2626;padding:20px;">Errore caricamento documenti.</td></tr>';
+  }
+}
+
+async function reinviaEmailFattura(invoiceNumber) {
+  if (!confirm(`Vuoi tentare di reinviare l'email per il documento ${invoiceNumber}?`)) return;
+  try {
+    const res = await fetch(`/api/admin/invoices/${encodeURIComponent(invoiceNumber)}/resend`, {
+      method: 'POST'
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert(`✅ ${data.message}`);
+      loadFattureList();
+    } else {
+      alert(`❌ Errore invio email: ${data.error || 'Impossibile inviare email.'}`);
+    }
+  } catch(e) {
+    alert('❌ Errore di rete: ' + e.message);
   }
 }
 
