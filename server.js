@@ -450,22 +450,29 @@ const SERVICES = [
   { 
     id: 1, 
     category: "immigrazione",
-    name: "Permesso di Soggiorno", 
-    desc_it: "Richiesta, rinnovo o conversione del permesso di soggiorno (lavoro, famiglia, studio)",
-    desc_en: "Residence permit application, renewal or conversion (work, family, study)"
+    name: "Rinnovo Permesso di Soggiorno", 
+    desc_it: "Compilazione kit postale e istruttoria per rinnovo del permesso di soggiorno (lavoro subordinato, autonomo, famiglia, attesa occupazione, studio)",
+    desc_en: "Italian residence permit renewal application (work, family, job seeking, study)"
+  },
+  { 
+    id: 10, 
+    category: "immigrazione",
+    name: "Primo Rilascio & Conversione Permesso di Soggiorno", 
+    desc_it: "Richiesta primo rilascio dopo ingresso con visto per lavoro/famiglia o conversione titolo di soggiorno",
+    desc_en: "First residence permit issuance or permit conversion"
   },
   { 
     id: 2, 
     category: "immigrazione",
     name: "Aggiornamento Permesso di Soggiorno", 
-    desc_it: "Aggiornamento dati anagrafici, cambio residenza, nuovo passaporto o inserimento figli",
+    desc_it: "Aggiornamento dati anagrafici, cambio residenza, nuovo passaporto o inserimento figli minori",
     desc_en: "Update personal data, address change, new passport or adding children"
   },
   { 
     id: 3, 
     category: "immigrazione",
     name: "Carta di Soggiorno UE (Lungo Periodo)", 
-    desc_it: "Richiesta permesso di soggiorno UE per soggiornanti di lungo periodo (ex carta di soggiorno)",
+    desc_it: "Richiesta permesso di soggiorno UE a tempo indeterminato per soggiornanti di lungo periodo (ex carta di soggiorno)",
     desc_en: "EU Long-Term Residence Permit application (former permanent card)"
   },
   { 
