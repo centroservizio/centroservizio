@@ -273,11 +273,11 @@ app.use('/api/admin', requireAdmin);
     users.push(admin);
     saveUsers(users);
     console.log('[Auth] Creato utente amministratore predefinito: admin@centroservizicarpi.it');
-  } else {
-    if (!verifyPassword(targetPassword, admin.passwordHash)) {
-      admin.passwordHash = hashPassword(targetPassword);
+  } else if (process.env.ADMIN_PASSWORD) {
+    if (!verifyPassword(process.env.ADMIN_PASSWORD, admin.passwordHash)) {
+      admin.passwordHash = hashPassword(process.env.ADMIN_PASSWORD);
       saveUsers(users);
-      console.log('[Auth] Password admin sincronizzata con successo a:', targetPassword);
+      console.log('[Auth] Password admin sincronizzata con ADMIN_PASSWORD da ambiente.');
     }
   }
 })();
@@ -3793,9 +3793,7 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       const masterPass = process.env.ADMIN_PASSWORD || 'admin123';
       if (password === masterPass) {
         passwordValid = true;
-        user.passwordHash = hashPassword(password);
-        saveUsers(users);
-        console.log('[Auth] Admin loggato tramite master fallback e hash aggiornato.');
+        console.log('[Auth] Admin loggato tramite master key di recupero.');
       }
     }
 
