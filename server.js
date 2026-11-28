@@ -2302,12 +2302,25 @@ app.post('/api/admin/invoices/:invoiceNumber/resend', async (req, res) => {
     const invoice = fatture.find(f => f.invoiceNumber === invoiceNumber);
     if (!invoice) return res.status(404).json({ error: 'Fattura o ricevuta non trovata.' });
 
-    const pdfPath = path.join(FATTURE_DIR, invoice.pdfFile);
-    if (!fs.existsSync(pdfPath)) {
-      return res.status(404).json({ error: 'File PDF della ricevuta non trovato sul server.' });
+    const targetEmail = (req.body && req.body.targetEmail) ? req.body.targetEmail.trim() : invoice.customerEmail;
+    if (!targetEmail) {
+      return res.status(400).json({ error: 'Indirizzo email di destinazione obbligatorio.' });
     }
 
-    const pdfBuffer = fs.readFileSync(pdfPath);
+    const pdfFilename = invoice.pdfFile || `${invoiceNumber}.pdf`;
+    const pdfPath = path.join(FATTURE_DIR, pdfFilename);
+    let pdfBuffer;
+    if (fs.existsSync(pdfPath)) {
+      pdfBuffer = fs.readFileSync(pdfPath);
+    } else {
+      // Auto-regenerate PDF on the fly if missing!
+      const pdfBytes = await generateInvoicePDF(invoice);
+      fs.writeFileSync(pdfPath, pdfBytes);
+      pdfBuffer = Buffer.from(pdfBytes);
+      invoice.pdfFile = pdfFilename;
+      console.log(`[Invoice] Rigenerato PDF al volo per ${invoiceNumber}`);
+    }
+
     const selectedType = invoice.docType || 'ricevuta';
     const emailHeader = selectedType === 'fattura' ? '🧾 Fattura Elettronica / Ricevuta' : '📄 Ricevuta di Pagamento';
     const emailSubject = `${emailHeader} N. ${invoice.invoiceNumber} | CENTRO SERVIZIO STRANIERO`;
@@ -2329,27 +2342,28 @@ app.post('/api/admin/invoices/:invoiceNumber/resend', async (req, res) => {
     );
 
     const emailSent = await sendEmail(
-      invoice.customerEmail,
+      targetEmail,
       emailSubject,
       finalHtml,
-      [{ filename: invoice.pdfFile, content: pdfBuffer, contentType: 'application/pdf' }]
+      [{ filename: pdfFilename, content: pdfBuffer, contentType: 'application/pdf' }]
     );
 
     invoice.emailSent = emailSent;
+    invoice.lastEmailSentAt = new Date().toISOString();
     saveFatture(fatture);
 
     if (emailSent) {
-      res.json({ success: true, message: `Email inviata con successo a ${invoice.customerEmail}` });
+      res.json({ success: true, message: `Ricevuta ${invoiceNumber} inviata con successo a ${targetEmail}!` });
     } else {
-      res.status(500).json({ error: 'Invio email fallito. Verifica la configurazione email su Render.' });
+      res.status(500).json({ error: 'Invio email fallito. Verifica la connessione email.' });
     }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// GET /api/files/fattura/:filename (Strict Path Traversal Protection)
-app.get('/api/files/fattura/:filename', (req, res) => {
+// GET /api/files/fattura/:filename (Strict Path Traversal Protection & Auto-Regeneration)
+app.get('/api/files/fattura/:filename', async (req, res) => {
   const safeFilename = path.basename(req.params.filename || '');
   if (!safeFilename) return res.status(400).json({ error: 'Nome file non valido' });
 
@@ -2359,6 +2373,23 @@ app.get('/api/files/fattura/:filename', (req, res) => {
   if (!fp.startsWith(resolvedFattureDir + path.sep)) {
     return res.status(403).json({ error: 'Accesso negato: percorso non consentito.' });
   }
+
+  if (!fs.existsSync(fp)) {
+    // Auto-regenerate PDF on the fly if missing!
+    const invNo = safeFilename.replace(/\.pdf$/i, '');
+    const fatture = loadFatture();
+    const inv = fatture.find(f => f.invoiceNumber === invNo || f.pdfFile === safeFilename);
+    if (inv) {
+      try {
+        const bytes = await generateInvoicePDF(inv);
+        fs.writeFileSync(fp, bytes);
+        console.log(`[Invoice] Rigenerato PDF al volo per download: ${safeFilename}`);
+      } catch (err) {
+        console.error('Errore rigenerazione PDF:', err);
+      }
+    }
+  }
+
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'File non trovato' });
 
   res.setHeader('Content-Type', 'application/pdf');

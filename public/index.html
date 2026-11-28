@@ -3667,9 +3667,16 @@ async function loadFattureList() {
           <td style="font-size:12px;">${dataCol}</td>
           <td>${metodoDisplay}</td>
           <td><b style="color:var(--gold);font-size:14px;">€ ${(f.grandTotal||0).toFixed(2)}</b></td>
-          <td>${f.emailSent ? '<span style="color:#16a34a;font-weight:700">✅ Inviata</span>' : `<span style="color:#dc2626;display:inline-block;margin-bottom:4px;">❌ Errore</span><br><button onclick="reinviaEmailFattura('${f.invoiceNumber}')" class="btn sm" style="background:#0284c7;color:#fff;padding:2px 8px;font-size:11px;border-radius:4px;cursor:pointer;">🔄 Reinvia</button>`}</td>
+          <td>${f.emailSent ? '<span style="color:#16a34a;font-weight:700">✅ Inviata</span>' : '<span style="color:#dc2626;font-weight:700">❌ Non inviata</span>'}</td>
           <td>
-            <a href="/api/files/fattura/${f.pdfFile}" target="_blank" class="btn sm" style="background:var(--primary);color:#fff;padding:4px 10px;font-size:12px;">📄 PDF</a>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <a href="/api/files/fattura/${f.pdfFile}" target="_blank" class="btn sm" style="background:var(--primary);color:#fff;padding:4px 8px;font-size:12px;border-radius:4px;text-decoration:none;" title="Visualizza / Scarica PDF">
+                📄 PDF
+              </a>
+              <button onclick="inviaRicevutaEmailPrompt('${f.invoiceNumber}', '${f.customerEmail||''}')" class="btn sm" style="background:#0284c7;color:#fff;padding:4px 8px;font-size:12px;border-radius:4px;cursor:pointer;border:none;" title="Invia o reinvia per email">
+                ✉️ Invia Email
+              </button>
+            </div>
           </td>
         </tr>`;
     }).join('');
@@ -3678,22 +3685,36 @@ async function loadFattureList() {
   }
 }
 
-async function reinviaEmailFattura(invoiceNumber) {
-  if (!confirm(`Vuoi tentare di reinviare l'email per il documento ${invoiceNumber}?`)) return;
+async function inviaRicevutaEmailPrompt(invoiceNumber, defaultEmail) {
+  const targetEmail = prompt(`Inserisci l'indirizzo email a cui inviare la ricevuta ${invoiceNumber}:`, defaultEmail || '');
+  if (!targetEmail) return;
+
+  const emailClean = targetEmail.trim();
+  if (!emailClean.includes('@')) {
+    alert('Inserisci un indirizzo email valido.');
+    return;
+  }
+
   try {
     const res = await fetch(`/api/admin/invoices/${encodeURIComponent(invoiceNumber)}/resend`, {
-      method: 'POST'
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetEmail: emailClean })
     });
     const data = await res.json();
     if (res.ok && data.success) {
-      alert(`✅ ${data.message}`);
+      alert(`🎉 ${data.message}`);
       loadFattureList();
     } else {
-      alert(`❌ Errore invio email: ${data.error || 'Impossibile inviare email.'}`);
+      alert(`❌ Errore invio: ${data.error || 'Impossibile inviare email.'}`);
     }
   } catch(e) {
     alert('❌ Errore di rete: ' + e.message);
   }
+}
+
+async function reinviaEmailFattura(invoiceNumber) {
+  inviaRicevutaEmailPrompt(invoiceNumber, '');
 }
 
 let fatturaRowIdx = 0;
