@@ -659,6 +659,13 @@ const SERVICES = [
     name: "Richiesta / Rinnovo Carta d'Identità", 
     desc_it: "Prenotazione appuntamento CIE (Carta d'Identità Elettronica) e verifica requisiti",
     desc_en: "Electronic Identity Card (CIE) appointment booking and compliance check"
+  },
+  { 
+    id: 999, 
+    category: "altro",
+    name: "Altro Servizio (Non in Lista)", 
+    desc_it: "Non trovi il servizio che cerchi? Clicca qui per richiedere qualsiasi altra pratica o consulenza personalizzata.",
+    desc_en: "Can't find the service you need? Click here to request any other custom service or consultation."
   }
 ];
 
@@ -1108,14 +1115,23 @@ app.post('/api/apply', applyLimiter, (req, res) => {
       // Specific fields for Tessera Sanitaria
       tesseraMotivo,
       tesseraAsl,
-      tesseraMedico
+      tesseraMedico,
+      // Custom off-list service name
+      customServiceName
     } = req.body;
 
     const service = SERVICES.find(s => s.id === Number(serviceId));
     if (!service) return res.status(400).json({ error: "Servizio non valido / Invalid service" });
+    if (service.id === 999 && (!customServiceName || !customServiceName.trim())) {
+      return res.status(400).json({ error: "Specifica il nome del servizio richiesto / Please specify the requested service" });
+    }
     if (!fullName || !email || !phone) {
       return res.status(400).json({ error: "Nome, email e telefono sono obbligatori / Name, email and phone are required" });
     }
+
+    const resolvedServiceName = (service.id === 999 && customServiceName && customServiceName.trim())
+      ? `Altro Servizio: ${customServiceName.trim()}`
+      : service.name;
 
     const applicationNumber = generateApplicationNumber();
 
@@ -1237,7 +1253,8 @@ app.post('/api/apply', applyLimiter, (req, res) => {
       application_number: applicationNumber,
       service_id: service.id,
       service_category: service.category,
-      service_name: service.name,
+      service_name: resolvedServiceName,
+      custom_service_name: (customServiceName || '').trim(),
       price: null, // Custom fee set by admin if needed
       full_name: fullName.trim(),
       codice_fiscale: (codiceFiscale || '').trim().toUpperCase(),
@@ -1325,11 +1342,11 @@ app.post('/api/apply', applyLimiter, (req, res) => {
       emailBox(
         "✅ Pratica Acquisita con Successo",
         `<p>Gentile <b>${fullName}</b>,</p>
-         <p>La Sua richiesta per il servizio <b>${service.name}</b> è stata acquisita con successo nel nostro registro pratiche.</p>
+         <p>La Sua richiesta per il servizio <b>${resolvedServiceName}</b> è stata acquisita con successo nel nostro registro pratiche.</p>
          
          <div style="background:#f8fafc;border-left:4px solid #0c2340;padding:15px;border-radius:6px;margin:18px 0;">
            <p style="margin:3px 0;">📋 <b>Numero Pratica:</b> <span style="color:#0c2340;font-weight:bold;font-size:16px;">${applicationNumber}</span></p>
-           <p style="margin:3px 0;">🏛️ <b>Servizio Richiesto:</b> ${service.name}</p>
+           <p style="margin:3px 0;">🏛️ <b>Servizio Richiesto:</b> ${resolvedServiceName}</p>
            <p style="margin:3px 0;">📎 <b>Documenti allegati:</b> ${docs.length} file (incluso Allegato 1 firmato digitalmente)</p>
          </div>
 

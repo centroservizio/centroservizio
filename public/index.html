@@ -321,10 +321,25 @@ footer{background:#061426;color:#94a3b8;padding:45px 25px 25px;margin-top:auto;b
       <button class="cat-btn" onclick="filterServices('famiglia', this)" data-i18n="cat_fam">👶 Famiglia & Bonus INPS</button>
       <button class="cat-btn" onclick="filterServices('lavoro', this)" data-i18n="cat_work">🏢 Lavoro, NASpI & Pensioni</button>
       <button class="cat-btn" onclick="filterServices('documenti', this)" data-i18n="cat_doc">🪪 Documenti & SPID</button>
+      <button class="cat-btn" onclick="filterServices('altro', this)" style="border-color:#c59b27;color:#92400e;background:#fffbeb;">✨ Altro Servizio (Non in Lista)</button>
     </div>
 
     <!-- SERVICES GRID -->
     <div id="servicesGrid" class="grid"></div>
+
+    <!-- CUSTOM OFF-LIST SERVICE CALLOUT -->
+    <div class="card" style="margin-top:24px;background:linear-gradient(135deg,#0c2340 0%,#1a3a63 100%);color:#fff;border:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding:24px 28px;">
+      <div style="flex:1;min-width:260px;">
+        <div style="font-size:12px;font-weight:700;color:#e5b84c;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;">✨ SERVIZIO PERSONALIZZATO</div>
+        <h3 style="margin:0 0 6px;font-size:20px;color:#fff;font-weight:800;">Non trovi il servizio che cerchi nella lista?</h3>
+        <p style="margin:0;font-size:13.5px;color:#cbd5e1;line-height:1.5;">Puoi inviarci comunque la tua richiesta personalizzata: scrivi di cosa hai bisogno e un nostro consulente ti risponderà subito.</p>
+      </div>
+      <div>
+        <button class="btn" onclick="selectService(999)" style="background:#c59b27;color:#0c2340;font-weight:800;padding:12px 22px;font-size:14.5px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.2);">
+          ✍️ Richiedi Servizio non in Lista
+        </button>
+      </div>
+    </div>
   </section>
 
   <!-- INPS AUTO-DOWNLOAD PAGE -->
@@ -495,6 +510,14 @@ footer{background:#061426;color:#94a3b8;padding:45px 25px 25px;margin-top:auto;b
 
       <label data-i18n="lbl_select_service">Seleziona il Servizio Richiesto *</label>
       <select id="serviceSelect" onchange="handleServiceSelectionChange()" style="font-weight:600;"></select>
+
+      <!-- CUSTOM OFF-LIST SERVICE BOX -->
+      <div id="boxCustomServiceFields" style="display:none;background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:16px 18px;margin:14px 0 18px;">
+        <h4 style="margin:0 0 6px;color:#92400e;font-size:15px;font-weight:800;">✨ Richiesta Servizio Personalizzato (Fuori Lista)</h4>
+        <p style="margin:0 0 12px;font-size:13px;color:#78350f;">Scrivi qui sotto il nome del servizio o della pratica di cui hai bisogno. Potrai aggiungere eventuali dettagli nelle note e allegare i documenti disponibili.</p>
+        <label style="color:#92400e;font-weight:700;">Nome o Tipo di Servizio Richiesto *</label>
+        <input id="customServiceName" placeholder="Es: Traduzione giurata, Visto turistico, Voltura utenze, Delega, Assicurazione..." style="background:#fff;border-color:#f59e0b;font-weight:600;">
+      </div>
 
       <!-- MONOPATTINO BANNER ALERT -->
       <div id="monopattinoBanner" class="notice info" style="display:none;">
@@ -2600,6 +2623,7 @@ function renderServices() {
     else if (s.category === 'famiglia') catLabel = 'Famiglia & Bonus';
     else if (s.category === 'lavoro') catLabel = 'Lavoro & INPS';
     else if (s.category === 'documenti') catLabel = 'Documenti & SPID';
+    else if (s.category === 'altro') catLabel = '✨ Servizio Personalizzato';
 
     const isInpsRelated = (s.category === 'inps' || (s.name && s.name.toUpperCase().includes('INPS')) || s.id === 13 || s.id === 22 || s.id === 20 || s.id === 12 || (s.id >= 201 && s.id <= 210));
     let docType = 'cedolino';
@@ -2654,18 +2678,24 @@ function handleServiceSelectionChange() {
   const sName = (selectedService.name || '').toLowerCase();
   const isPermesso = (serviceId === 1 || serviceId === 2 || serviceId === 3 || sName.includes('permesso') || sName.includes('soggiorno'));
   const isTessera = (serviceId === 25 || sName.includes('tessera') || sName.includes('sanitaria') || sName.includes('codice fiscale'));
+  const isCustomService = (serviceId === 999 || selectedService.category === 'altro');
 
   const banner = document.getElementById('monopattinoBanner');
   const bannerFastTrack = document.getElementById('bannerFastTrack');
   const bannerFastTrackText = document.getElementById('bannerFastTrackText');
   const boxPermessoFields = document.getElementById('boxPermessoFields');
   const boxTesseraFields = document.getElementById('boxTesseraFields');
+  const boxCustomServiceFields = document.getElementById('boxCustomServiceFields');
   const sigArea = document.getElementById('monopattinoSignatureArea');
   const boxPassaporto = document.getElementById('box_passaporto');
   const boxResidenza = document.getElementById('box_residenza');
   const boxAltro = document.getElementById('box_altro');
   const boxId = document.getElementById('box_id');
   const docsSub = document.getElementById('docsSectionSub');
+
+  if (boxCustomServiceFields) {
+    boxCustomServiceFields.style.display = isCustomService ? 'block' : 'none';
+  }
 
   if (isTargaMonopattino) {
     if (banner) banner.style.display = 'block';
@@ -2751,6 +2781,17 @@ async function submitApplication(e) {
   e.preventDefault();
   const serviceId = Number(document.getElementById('serviceSelect').value);
   const isTargaMonopattino = (serviceId === 101);
+  const isCustomService = (serviceId === 999);
+
+  const customServiceInput = document.getElementById('customServiceName');
+  if (isCustomService && (!customServiceInput || !customServiceInput.value.trim())) {
+    alert(currentLang === 'it' ? '⚠️ Per favore specifica il nome o il tipo di servizio richiesto!' : '⚠️ Please specify the requested service!');
+    if (customServiceInput) {
+      customServiceInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      customServiceInput.focus();
+    }
+    return;
+  }
 
   // If Targa Monopattino, require digital signature
   let signatureData = null;
@@ -2765,10 +2806,13 @@ async function submitApplication(e) {
 
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
-  btn.innerText = currentLang === 'it' ? 'Elaborazione e generazione Allegato 1...' : 'Generating Allegato 1 and submitting...';
+  btn.innerText = currentLang === 'it' ? 'Invio pratica in corso...' : 'Submitting application...';
 
   const formData = new FormData();
   formData.append('serviceId', serviceId);
+  if (isCustomService && customServiceInput) {
+    formData.append('customServiceName', customServiceInput.value.trim());
+  }
   formData.append('fullName', document.getElementById('fullName').value);
   formData.append('codiceFiscale', document.getElementById('cf').value);
   formData.append('birthDate', document.getElementById('birthDate').value);
