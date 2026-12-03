@@ -20,7 +20,7 @@ const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrom
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+const BASE_URL = (process.env.RENDER_EXTERNAL_URL || (process.env.BASE_URL && !process.env.BASE_URL.includes('centro-servizi-carpi') ? process.env.BASE_URL : '') || `http://localhost:${PORT}`).replace(/\/+$/, '');
 
 // Directory paths
 const DATA_DIR = path.join(__dirname, 'data');
