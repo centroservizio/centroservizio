@@ -505,6 +505,22 @@ footer{background:#061426;color:#94a3b8;padding:45px 25px 25px;margin-top:auto;b
   <!-- APPLY FORM PAGE -->
   <section id="page-apply" class="page">
     <div class="card" style="border-top:4px solid var(--accent)">
+      <!-- 3-STEP GUIDED WORKFLOW HEADER -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;background:#f8fafc;padding:10px;border-radius:10px;border:1px solid #e2e8f0;">
+        <div style="flex:1;min-width:150px;background:#0c2340;color:#fff;padding:10px 12px;border-radius:8px;font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:8px;">
+          <span style="background:#c59b27;color:#0c2340;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;">1</span>
+          <span>📝 Carica Documento &amp; Invia</span>
+        </div>
+        <div style="flex:1;min-width:150px;background:#e2e8f0;color:#475569;padding:10px 12px;border-radius:8px;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;">
+          <span style="background:#cbd5e1;color:#334155;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;">2</span>
+          <span>💳 Pagamento Pratica</span>
+        </div>
+        <div style="flex:1;min-width:150px;background:#e2e8f0;color:#475569;padding:10px 12px;border-radius:8px;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;">
+          <span style="background:#cbd5e1;color:#334155;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;">3</span>
+          <span>📥 Scarica Documenti</span>
+        </div>
+      </div>
+
       <h2 style="color:var(--primary);font-size:24px;font-weight:800;margin-bottom:6px;" data-i18n="apply_title">Modulo di Richiesta Pratica</h2>
       <p style="color:var(--text-muted);font-size:14px;margin-bottom:22px;" data-i18n="apply_sub">Compila il modulo con i dati anagrafici e allega i documenti necessari per avviare l'istruttoria.</p>
 
@@ -517,6 +533,31 @@ footer{background:#061426;color:#94a3b8;padding:45px 25px 25px;margin-top:auto;b
         <p style="margin:0 0 12px;font-size:13px;color:#78350f;">Scrivi qui sotto il nome del servizio o della pratica di cui hai bisogno. Potrai aggiungere eventuali dettagli nelle note e allegare i documenti disponibili.</p>
         <label style="color:#92400e;font-weight:700;">Nome o Tipo di Servizio Richiesto *</label>
         <input id="customServiceName" placeholder="Es: Traduzione giurata, Visto turistico, Voltura utenze, Delega, Assicurazione..." style="background:#fff;border-color:#f59e0b;font-weight:600;">
+      </div>
+
+      <!-- SMART DOCUMENT AUTO-FILL SCANNER -->
+      <div id="smartAutoFillBox" style="background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border:2px dashed #0284c7;border-radius:12px;padding:18px 20px;margin:16px 0 20px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
+          <div>
+            <span style="background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:12px;letter-spacing:0.5px;">⚡ COMPILAZIONE AUTOMATICA</span>
+            <h4 style="margin:6px 0 4px;color:#0c2340;font-size:16.5px;font-weight:800;">📄 Carica il tuo Documento per Compilare Tutto da Solo!</h4>
+            <p style="margin:0;font-size:13px;color:#334155;">Carica la foto o PDF di <strong>Permesso di Soggiorno, Carta d'Identità, Passaporto o Codice Fiscale</strong>: il sistema leggerà i tuoi dati e compilerà il modulo automaticamente (e lo allegherà già alla pratica).</p>
+          </div>
+        </div>
+        <div class="row" style="align-items:center;gap:10px;margin-top:10px;">
+          <div style="max-width:240px;">
+            <select id="smartScanDocType" style="background:#fff;font-weight:700;border-color:#0284c7;margin:0;">
+              <option value="permesso_soggiorno">🪪 Permesso di Soggiorno</option>
+              <option value="carta_identita">🆔 Carta d'Identità</option>
+              <option value="passaporto">📘 Passaporto</option>
+              <option value="codice_fiscale_doc">💳 Tessera Sanitaria / CF</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <input type="file" id="smartScanFileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" onchange="handleSmartDocumentScan(this)" style="background:#fff;padding:8px;border:1px solid #93c5fd;border-radius:8px;width:100%;margin:0;">
+          </div>
+        </div>
+        <div id="smartScanStatus" style="display:none;margin-top:10px;font-size:13px;font-weight:700;padding:8px 12px;border-radius:6px;"></div>
       </div>
 
       <!-- MONOPATTINO BANNER ALERT -->
@@ -743,8 +784,18 @@ footer{background:#061426;color:#94a3b8;padding:45px 25px 25px;margin-top:auto;b
       <div class="info-row"><span data-i18n="lbl_app_name">Richiedente</span><b id="tName"></b></div>
       <div class="info-row"><span data-i18n="lbl_payment_status">Stato Amministrativo / Pagamento</span><b id="tPaid"></b></div>
 
-      <h3 style="margin-top:25px;color:var(--primary);font-size:16px;font-weight:800;" data-i18n="lbl_progression">Avanzamento Istruttoria</h3>
+      <!-- 3-STEP CUSTOMER WORKFLOW STEPPER -->
+      <div id="customerWorkflowStepper" style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 22px;background:#f8fafc;padding:14px;border-radius:12px;border:1px solid #e2e8f0;"></div>
+
+      <h3 style="margin-top:20px;color:var(--primary);font-size:16px;font-weight:800;" data-i18n="lbl_progression">Avanzamento Istruttoria</h3>
       <div id="steps" class="steps"></div>
+
+      <!-- STEP 3: FINAL DOWNLOAD CENTER (READY DOCUMENTS & RECEIPTS) -->
+      <div id="finalDownloadBox" style="display:none;margin:20px 0;background:linear-gradient(135deg,#f0fdf4 0%,#ecfdf5 100%);border:2px solid #16a34a;border-radius:12px;padding:18px 20px;">
+        <h3 style="color:#166534;margin:0 0 8px;font-size:17px;font-weight:800;">📥 Step 3 — Scarica i Tuoi Documenti Pronti</h3>
+        <p style="font-size:13px;color:#15803d;margin:0 0 12px;">I documenti elaborati dall'ufficio e le ricevute fiscali della tua pratica sono disponibili qui sotto:</p>
+        <div id="finalDownloadList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
 
       <!-- ATTACHED DOCUMENTS (INCLUDED SIGNED ALLEGATO 1) -->
       <div id="trackDocsSection" style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
@@ -1566,6 +1617,23 @@ footer{background:#061426;color:#94a3b8;padding:45px 25px 25px;margin-top:auto;b
           <button type="submit" class="btn primary sm" id="btnSaveModificaPratica" style="background:#f59e0b;color:#000;font-weight:800;">💾 Salva Modifiche Pratica</button>
         </div>
       </form>
+
+      <!-- UPLOAD FINAL DOCUMENT FOR CLIENT DOWNLOAD (STEP 3) -->
+      <div style="margin-top:18px;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:14px;">
+        <h4 style="color:#166534;font-size:14px;font-weight:800;margin:0 0 6px;">📥 Carica Documento Finale per il Cliente (Step 3 Download)</h4>
+        <p style="font-size:12px;color:#15803d;margin:0 0 10px;">Allega il PDF completato (es. ricevuta postale, appuntamento, certificato). Il cliente riceverà un'email e potrà scaricarlo subito.</p>
+        <div class="row" style="gap:8px;align-items:center;">
+          <div>
+            <input id="modFinalDocTitle" placeholder="Titolo documento (es: Ricevuta Kit Postale)" style="background:#fff;margin:0;">
+          </div>
+          <div>
+            <input type="file" id="modFinalDocFile" accept=".pdf,.jpg,.jpeg,.png" style="background:#fff;padding:6px;margin:0;">
+          </div>
+          <div style="max-width:170px;">
+            <button type="button" id="btnUploadFinalDoc" onclick="uploadFinalDocFromModal()" class="btn sm full" style="background:#16a34a;color:#fff;font-weight:800;padding:10px;">📤 Carica &amp; Invia</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2870,7 +2938,10 @@ async function submitApplication(e) {
       return;
     }
 
-    alert((currentLang === 'it' ? '✅ Pratica acquisita e Allegato 1 firmato generato con successo!\nNumero identificativo: ' : '✅ Application submitted and Allegato 1 signed generated successfully!\nNumber: ') + data.applicationNumber);
+    const okMsg = isTargaMonopattino
+      ? (currentLang === 'it' ? '✅ Pratica acquisita e Allegato 1 firmato generato con successo!\nNumero Pratica: ' : '✅ Application submitted and Allegato 1 generated!\nNumber: ')
+      : (currentLang === 'it' ? '✅ Domanda inviata con successo! Ora sei allo Step 2 (Pagamento & Monitoraggio).\nNumero Pratica: ' : '✅ Application submitted! You are now at Step 2 (Payment & Tracking).\nNumber: ');
+    alert(okMsg + data.applicationNumber);
     document.getElementById('applyForm').reset();
     clearSignature();
     document.getElementById('trackNo').value = data.applicationNumber;
@@ -2913,6 +2984,89 @@ function renderTrackApp(app) {
   document.getElementById('tService').innerText = app.service_name;
   document.getElementById('tNo').innerText = app.application_number;
   document.getElementById('tName').innerText = app.full_name;
+
+  // Render 3-Step Customer Workflow Stepper (1. Richiesta -> 2. Pagamento -> 3. Download)
+  const stepperEl = document.getElementById('customerWorkflowStepper');
+  if (stepperEl) {
+    const hasDownloads = (app.final_documents && app.final_documents.length > 0) ||
+                         (app.finalDeliveries && app.finalDeliveries.length > 0) ||
+                         (app.finalInvoices && app.finalInvoices.length > 0) ||
+                         (app.documents && app.documents.some(d => d.type === 'allegato_1_firmato'));
+    const step1Done = true;
+    const step2Done = !!app.paid;
+    const step2Active = !app.paid && (app.payment_requested || (app.payment_receipt && app.payment_receipt.status === 'pending_review'));
+    const step3Done = (app.status === 'completed' || hasDownloads);
+    const step3Active = app.paid && !step3Done;
+
+    const badgeStyle = (done, active) => done
+      ? 'background:#16a34a;color:#fff;border:1px solid #15803d;'
+      : (active ? 'background:#fef3c7;color:#92400e;border:2px solid #f59e0b;' : 'background:#e2e8f0;color:#64748b;border:1px solid #cbd5e1;');
+
+    stepperEl.innerHTML = `
+      <div style="flex:1;min-width:160px;padding:12px;border-radius:8px;font-size:13px;font-weight:800;${badgeStyle(step1Done, false)}">
+        <div>1. 📝 Domanda Inviata</div>
+        <div style="font-size:11px;font-weight:600;opacity:0.9;margin-top:3px;">✅ Acquisita il ${new Date(app.created_at).toLocaleDateString('it-IT')}</div>
+      </div>
+      <div style="flex:1;min-width:160px;padding:12px;border-radius:8px;font-size:13px;font-weight:800;${badgeStyle(step2Done, step2Active)}">
+        <div>2. 💳 Pagamento Pratica</div>
+        <div style="font-size:11px;font-weight:600;opacity:0.9;margin-top:3px;">${step2Done ? '✅ Confermato' : (step2Active ? '⏳ Richiesto / In verifica' : '⏳ In attesa di tariffa')}</div>
+      </div>
+      <div style="flex:1;min-width:160px;padding:12px;border-radius:8px;font-size:13px;font-weight:800;${badgeStyle(step3Done, step3Active)}">
+        <div>3. 📥 Download Documenti</div>
+        <div style="font-size:11px;font-weight:600;opacity:0.9;margin-top:3px;">${step3Done ? '✅ Pronto per il download!' : (step3Active ? '⏳ Preparazione in corso...' : '🔒 Disponibile a fine pratica')}</div>
+      </div>
+    `;
+  }
+
+  // Render Step 3 Final Download Center
+  const dlBox = document.getElementById('finalDownloadBox');
+  const dlList = document.getElementById('finalDownloadList');
+  if (dlBox && dlList) {
+    const items = [];
+    if (app.final_documents && app.final_documents.length > 0) {
+      app.final_documents.forEach(d => {
+        items.push(`
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#fff;padding:12px 14px;border-radius:8px;border:1px solid #bbf7d0;">
+            <div><b style="color:#166534;">📄 ${d.title || d.originalname}</b><br><span style="font-size:11.5px;color:#64748b;">Documento Pratica Completata</span></div>
+            <a href="/api/files/doc/${encodeURIComponent(app.application_number)}/${encodeURIComponent(d.filename)}" target="_blank" class="btn sm" style="background:#16a34a;color:#fff;font-weight:800;text-decoration:none;padding:8px 16px;">📥 Scarica PDF</a>
+          </div>`);
+      });
+    }
+    if (app.finalDeliveries && app.finalDeliveries.length > 0) {
+      app.finalDeliveries.forEach(d => {
+        items.push(`
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#fff;padding:12px 14px;border-radius:8px;border:1px solid #bbf7d0;">
+            <div><b style="color:#166534;">📬 ${d.documentTitle || d.originalFilename}</b><br><span style="font-size:11.5px;color:#64748b;">Consegna Ufficiale Ufficio</span></div>
+            <a href="/api/files/consegna/${encodeURIComponent(d.filename)}" target="_blank" class="btn sm" style="background:#16a34a;color:#fff;font-weight:800;text-decoration:none;padding:8px 16px;">📥 Scarica PDF</a>
+          </div>`);
+      });
+    }
+    if (app.finalInvoices && app.finalInvoices.length > 0) {
+      app.finalInvoices.forEach(inv => {
+        items.push(`
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#fff;padding:12px 14px;border-radius:8px;border:1px solid #bbf7d0;">
+            <div><b style="color:#0c2340;">🧾 ${inv.invoiceNumber} (${inv.docType === 'fattura' ? 'Fattura' : 'Ricevuta'})</b><br><span style="font-size:11.5px;color:#64748b;">Totale: € ${(inv.grandTotal || 0).toFixed(2)}</span></div>
+            <a href="/api/files/fattura/${encodeURIComponent(inv.pdfFile)}" target="_blank" class="btn sm" style="background:#0c2340;color:#fff;font-weight:800;text-decoration:none;padding:8px 16px;">📥 Scarica Ricevuta PDF</a>
+          </div>`);
+      });
+    }
+    if (app.documents && app.documents.length > 0) {
+      app.documents.filter(d => d.type === 'allegato_1_firmato').forEach(d => {
+        items.push(`
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#fff;padding:12px 14px;border-radius:8px;border:1px solid #fde68a;">
+            <div><b style="color:#92400e;">📜 ${d.originalname}</b><br><span style="font-size:11.5px;color:#64748b;">Modulo Ministeriale Allegato 1 Firmato</span></div>
+            <a href="/api/files/doc/${encodeURIComponent(app.application_number)}/${encodeURIComponent(d.filename)}" target="_blank" class="btn sm" style="background:#c59b27;color:#0c2340;font-weight:800;text-decoration:none;padding:8px 16px;">📥 Scarica Modulo</a>
+          </div>`);
+      });
+    }
+
+    if (items.length > 0) {
+      dlBox.style.display = 'block';
+      dlList.innerHTML = items.join('');
+    } else {
+      dlBox.style.display = 'none';
+    }
+  }
 
   const badge = document.getElementById('tBadge');
   badge.className = 'badge ' + app.status;
@@ -5363,6 +5517,237 @@ function handleUrlRouting() {
 window.addEventListener('hashchange', handleUrlRouting);
 window.addEventListener('DOMContentLoaded', handleUrlRouting);
 setTimeout(handleUrlRouting, 200);
+
+// ============================================================
+// SMART DOCUMENT AUTO-FILL SCANNER (AI + CLIENT OCR FALLBACK)
+// ============================================================
+let tesseractLoadedPromise = null;
+function loadTesseractCdn() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (tesseractLoadedPromise) return tesseractLoadedPromise;
+  tesseractLoadedPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = () => resolve(window.Tesseract);
+    s.onerror = () => reject(new Error('Impossibile caricare motore OCR'));
+    document.head.appendChild(s);
+  });
+  return tesseractLoadedPromise;
+}
+
+function parseItalianDocumentText(rawText) {
+  const text = (rawText || '').replace(/\r/g, '\n');
+  const upper = text.toUpperCase();
+  const fields = {};
+
+  // 1. Codice Fiscale (16 chars Italian tax code)
+  const cfMatch = upper.match(/\b([A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z])\b/);
+  if (cfMatch) {
+    fields.codiceFiscale = cfMatch[1];
+  }
+
+  // 2. Permesso di Soggiorno Number (e.g. I12345678 or similar)
+  const permMatch = upper.match(/\b([I][0-9]{8,10}|[A-Z]{2}[0-9]{7}[A-Z]?)\b/);
+  if (permMatch) {
+    fields.permessoNumero = permMatch[1];
+  }
+
+  // 3. Dates (DD/MM/YYYY or DD.MM.YYYY or DD-MM-YYYY)
+  const dateMatches = [...text.matchAll(/\b(0?[1-9]|[12][0-9]|3[01])[\/\.\-](0?[1-9]|1[0-2])[\/\.\-](19[4-9][0-9]|20[0-4][0-9])\b/g)];
+  if (dateMatches.length > 0) {
+    for (const m of dateMatches) {
+      const dd = m[1].padStart(2, '0');
+      const mm = m[2].padStart(2, '0');
+      const yyyy = Number(m[3]);
+      const iso = `${yyyy}-${mm}-${dd}`;
+      if (yyyy >= 1940 && yyyy <= 2012 && !fields.birthDate) {
+        fields.birthDate = iso;
+      } else if (yyyy >= 2024 && !fields.permessoScadenza) {
+        fields.permessoScadenza = iso;
+      }
+    }
+  }
+
+  // 4. Cognome & Nome heuristics
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  let cognome = '';
+  let nome = '';
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].toUpperCase();
+    if ((l.includes('COGNOME') || l.includes('SURNAME')) && lines[i + 1]) {
+      const cand = lines[i + 1].replace(/[^A-Za-z\s']/g, '').trim();
+      if (cand.length >= 2 && !cand.toUpperCase().includes('NOME')) cognome = cand;
+    }
+    if ((l === 'NOME' || l.includes('NOME / NAME') || l.includes('GIVEN NAME')) && lines[i + 1]) {
+      const cand = lines[i + 1].replace(/[^A-Za-z\s']/g, '').trim();
+      if (cand.length >= 2) nome = cand;
+    }
+  }
+  if (cognome || nome) {
+    fields.fullName = `${nome} ${cognome}`.trim().toUpperCase();
+  }
+
+  // 5. MRZ line fallback (P<BGD... or I<ITA...)
+  const mrzMatch = upper.match(/[PI][<A-Z][A-Z]{3}([A-Z]+)<<([A-Z<]+)/);
+  if (!fields.fullName && mrzMatch) {
+    const sur = mrzMatch[1].replace(/</g, ' ').trim();
+    const giv = mrzMatch[2].replace(/</g, ' ').trim();
+    fields.fullName = `${giv} ${sur}`.trim();
+  }
+
+  // 6. Provincia (2 letters in parentheses e.g. (MO))
+  const provMatch = upper.match(/\(([A-Z]{2})\)/);
+  if (provMatch) {
+    fields.residenceProv = provMatch[1];
+  }
+
+  return fields;
+}
+
+async function applyAutoFilledFields(fields) {
+  if (!fields) return 0;
+  let filledCount = 0;
+
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val && String(val).trim()) {
+      el.value = String(val).trim();
+      el.style.borderColor = '#16a34a';
+      el.style.backgroundColor = '#f0fdf4';
+      filledCount++;
+    }
+  };
+
+  if (fields.fullName) setVal('fullName', fields.fullName);
+  if (fields.codiceFiscale) {
+    setVal('cf', fields.codiceFiscale.toUpperCase());
+    // Also trigger server CF parser for exact birthDate & gender
+    try {
+      const cfRes = await fetch('/api/parse-cf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codiceFiscale: fields.codiceFiscale })
+      });
+      const cfData = await cfRes.json();
+      if (cfData.valid) {
+        if (!fields.birthDate && cfData.birthDate) fields.birthDate = cfData.birthDate;
+        if (!fields.gender && cfData.gender) fields.gender = cfData.gender;
+      }
+    } catch (e) {}
+  }
+  if (fields.birthDate) setVal('birthDate', fields.birthDate);
+  if (fields.gender) setVal('gender', fields.gender);
+  if (fields.birthPlace) setVal('birthPlace', fields.birthPlace);
+  if (fields.residenceComune) setVal('residenceComune', fields.residenceComune);
+  if (fields.residenceProv) setVal('residenceProv', fields.residenceProv);
+  if (fields.residenceVia) setVal('residenceVia', fields.residenceVia);
+  if (fields.residenceCivico) setVal('residenceCivico', fields.residenceCivico);
+
+  // Permesso fields
+  if (fields.permessoTipo) setVal('permessoTipo', fields.permessoTipo);
+  if (fields.permessoNumero) setVal('permessoNumero', fields.permessoNumero);
+  if (fields.permessoScadenza) setVal('permessoScadenza', fields.permessoScadenza);
+  if (fields.permessoQuestura) setVal('permessoQuestura', fields.permessoQuestura);
+
+  return filledCount;
+}
+
+async function handleSmartDocumentScan(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+
+  const statusEl = document.getElementById('smartScanStatus');
+  const docType = document.getElementById('smartScanDocType').value;
+
+  // 1. Auto-attach file to the corresponding upload field in the form
+  const targetInput = document.getElementById('doc_' + docType);
+  if (targetInput && typeof DataTransfer !== 'undefined') {
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      targetInput.files = dt.files;
+    } catch (e) {}
+  }
+
+  statusEl.style.display = 'block';
+  statusEl.style.background = '#e0f2fe';
+  statusEl.style.color = '#0369a1';
+  statusEl.innerHTML = '⏳ Lettura automatica del documento in corso... Attendere qualche secondo.';
+
+  try {
+    const fd = new FormData();
+    fd.append('document', file);
+    const res = await fetch('/api/scan-document', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    let fields = null;
+    if (data.engine === 'gemini' && data.fields) {
+      fields = data.fields;
+    } else if (data.fallbackClientOcr && file.type.startsWith('image/')) {
+      statusEl.innerHTML = '⏳ Scansione OCR locale nel browser in corso (prima volta può richiedere 5-10 sec)...';
+      const Tesseract = await loadTesseractCdn();
+      const ocrRes = await Tesseract.recognize(file, 'ita+eng');
+      fields = parseItalianDocumentText(ocrRes?.data?.text || '');
+    }
+
+    const count = await applyAutoFilledFields(fields);
+    if (count > 0) {
+      statusEl.style.background = '#dcfce7';
+      statusEl.style.color = '#166534';
+      statusEl.innerHTML = `✅ ${count} campi compilati automaticamente e documento allegato alla pratica! Controlla i dati ed inserisci email/telefono se mancanti.`;
+    } else {
+      statusEl.style.background = '#fef3c7';
+      statusEl.style.color = '#92400e';
+      statusEl.innerHTML = '📎 Documento allegato alla pratica! Non è stato possibile leggere automaticamente tutti i campi dall\'immagine: verifica o completa i dati manualmente qui sotto.';
+    }
+  } catch (err) {
+    statusEl.style.background = '#fef3c7';
+    statusEl.style.color = '#92400e';
+    statusEl.innerHTML = '📎 Documento allegato! Completa manualmente i dati mancanti qui sotto.';
+  }
+}
+
+async function uploadFinalDocFromModal() {
+  if (!currentModificaApp) return;
+  const fileEl = document.getElementById('modFinalDocFile');
+  const titleEl = document.getElementById('modFinalDocTitle');
+  const btn = document.getElementById('btnUploadFinalDoc');
+
+  if (!fileEl || !fileEl.files[0]) {
+    alert('Seleziona un file PDF o immagine da caricare.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerText = '⏳ Caricamento...';
+
+  try {
+    const fd = new FormData();
+    fd.append('applicationNumber', currentModificaApp.application_number);
+    fd.append('title', (titleEl && titleEl.value.trim()) || fileEl.files[0].name);
+    fd.append('file', fileEl.files[0]);
+
+    const res = await fetch('/api/admin/upload-final-doc', {
+      method: 'POST',
+      body: fd
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      alert(`✅ Documento finale "${data.doc.title}" caricato e inviato al cliente!`);
+      if (fileEl) fileEl.value = '';
+      if (titleEl) titleEl.value = '';
+      closeModificaPraticaModal();
+      loadAdmin();
+    } else {
+      alert('❌ Errore: ' + (data.error || 'Impossibile caricare il documento.'));
+    }
+  } catch (e) {
+    alert('❌ Errore di rete: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = '📤 Carica & Invia';
+  }
+}
 
 </script>
 </body>

@@ -1075,6 +1075,95 @@ app.post('/api/parse-cf', (req, res) => {
   res.json(parseCodiceFiscale(req.body.codiceFiscale));
 });
 
+// 2b. Smart Document Auto-Fill Scanner (Gemini Vision AI if configured, else client-side OCR fallback)
+const uploadScan = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: safeFileFilter,
+  limits: { fileSize: 10 * 1024 * 1024 }
+});
+
+app.post('/api/scan-document', applyLimiter, (req, res) => {
+  uploadScan.single('document')(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ error: "Errore caricamento documento: " + err.message });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: "Nessun documento caricato." });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.json({
+        success: true,
+        engine: 'client_ocr',
+        fallbackClientOcr: true,
+        message: 'Utilizzo scansione locale nel browser.'
+      });
+    }
+
+    try {
+      const base64Data = req.file.buffer.toString('base64');
+      const mimeType = req.file.mimetype || 'image/jpeg';
+      const prompt = `Sei un assistente esperto per un ufficio CAF/Immigrazione italiano. Estrai i dati anagrafici da questo documento italiano o straniero (Permesso di Soggiorno, Carta d'Identita, Passaporto, Tessera Sanitaria, Codice Fiscale) e restituisci SOLO un oggetto JSON valido (senza markdown o testo extra) con queste chiavi (usa stringa vuota "" se non visibile):
+{
+  "fullName": "NOME E COGNOME in maiuscolo",
+  "codiceFiscale": "16 caratteri in maiuscolo se presente",
+  "birthDate": "YYYY-MM-DD",
+  "gender": "M oppure F",
+  "birthPlace": "Citta o Stato di nascita",
+  "residenceComune": "Comune di residenza",
+  "residenceProv": "Sigla provincia 2 lettere es MO",
+  "residenceVia": "Nome via/piazza senza numero civico",
+  "residenceCivico": "Numero civico",
+  "permessoTipo": "Tipo di permesso se presente",
+  "permessoNumero": "Numero del permesso di soggiorno se presente",
+  "permessoScadenza": "YYYY-MM-DD data di scadenza del permesso se presente",
+  "permessoQuestura": "Questura emittente se presente"
+}`;
+
+      const gemRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: base64Data } }
+            ]
+          }],
+          generationConfig: { temperature: 0.1 }
+        })
+      });
+
+      if (!gemRes.ok) {
+        const errTxt = await gemRes.text();
+        console.error('[Scan Gemini Error]:', errTxt);
+        return res.json({ success: true, engine: 'client_ocr', fallbackClientOcr: true });
+      }
+
+      const gemJson = await gemRes.json();
+      const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleanedJson = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      const fields = JSON.parse(cleanedJson);
+
+      // Enrich birthDate/gender from Codice Fiscale if available
+      if (fields.codiceFiscale) {
+        const parsedCf = parseCodiceFiscale(fields.codiceFiscale);
+        if (parsedCf.valid) {
+          if (!fields.birthDate) fields.birthDate = parsedCf.birthDate;
+          if (!fields.gender) fields.gender = parsedCf.gender;
+          fields.codiceFiscale = fields.codiceFiscale.toUpperCase().trim();
+        }
+      }
+
+      return res.json({ success: true, engine: 'gemini', fields });
+    } catch (scanErr) {
+      console.error('[Scan Catch]:', scanErr.message);
+      return res.json({ success: true, engine: 'client_ocr', fallbackClientOcr: true });
+    }
+  });
+});
+
 // 3. Submit application with file attachments
 const uploadFields = uploadDocs.fields([
   { name: 'passaporto', maxCount: 1 },
@@ -1384,10 +1473,34 @@ app.get('/api/track/:applicationNumber', (req, res) => {
     importo: application.price !== null ? application.price : 0
   };
 
+  // Linked invoices / receipts and final deliveries for Step 3 (Download Documenti)
+  const finalInvoices = loadFatture()
+    .filter(f => f.linkedApplication === application.application_number && f.pdfFile)
+    .map(f => ({
+      invoiceNumber: f.invoiceNumber,
+      docType: f.docType || 'ricevuta',
+      grandTotal: f.grandTotal,
+      status: f.status,
+      pdfFile: f.pdfFile,
+      createdAt: f.createdAt
+    }));
+
+  const finalDeliveries = loadDeliveries()
+    .filter(d => d.applicationNumber === application.application_number && d.status === 'inviato' && d.filename)
+    .map(d => ({
+      id: d.id,
+      documentTitle: d.documentTitle,
+      filename: d.filename,
+      originalFilename: d.originalFilename,
+      sentAt: d.sentAt || d.createdAt
+    }));
+
   res.json({
     ...application,
     bankInfo,
-    paymentConfig: payConfig
+    paymentConfig: payConfig,
+    finalInvoices,
+    finalDeliveries
   });
 });
 
@@ -1745,6 +1858,58 @@ app.post('/api/admin/request-payment', async (req, res) => {
   );
 
   res.json({ success: true });
+});
+
+// POST /api/admin/upload-final-doc (Attach final downloadable document directly to an application)
+app.post('/api/admin/upload-final-doc', (req, res) => {
+  uploadDocs.single('file')(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ error: "Errore caricamento file: " + err.message });
+    }
+    const { applicationNumber, title } = req.body;
+    if (!applicationNumber || !req.file) {
+      return res.status(400).json({ error: "Numero pratica e file sono obbligatori." });
+    }
+
+    const apps = readApps();
+    const idx = apps.findIndex(a => a.application_number === applicationNumber);
+    if (idx === -1) return res.status(404).json({ error: "Pratica non trovata" });
+
+    const targetDir = path.join(DOCS_DIR, applicationNumber);
+    if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
+    const newPath = path.join(targetDir, req.file.filename);
+    if (req.file.path !== newPath) {
+      try { fs.renameSync(req.file.path, newPath); } catch (e) {}
+    }
+
+    if (!Array.isArray(apps[idx].final_documents)) apps[idx].final_documents = [];
+    const docEntry = {
+      id: 'FDOC-' + Date.now(),
+      title: (title || req.file.originalname || 'Documento Finale').trim(),
+      filename: req.file.filename,
+      originalname: req.file.originalname,
+      uploaded_at: new Date().toISOString()
+    };
+    apps[idx].final_documents.push(docEntry);
+    apps[idx].status = 'completed';
+    writeApps(apps);
+
+    const trackingUrl = `${BASE_URL}/?track=${encodeURIComponent(applicationNumber)}`;
+    sendEmail(
+      apps[idx].email,
+      `📥 Documento Finale Pronto per il Download - ${applicationNumber}`,
+      emailBox(
+        '📥 Il tuo Documento è Pronto!',
+        `<p>Gentile <b>${apps[idx].full_name}</b>,</p>
+         <p>La tua pratica <b>${applicationNumber}</b> (${apps[idx].service_name}) è stata completata e il documento finale <b>"${docEntry.title}"</b> è pronto per il download.</p>
+         <p>Clicca sul pulsante qui sotto per scaricarlo subito:</p>
+         ${emailButton("📥 Scarica il Documento", trackingUrl, "#16a34a")}
+         <p>Cordiali saluti,<br><b>CENTRO SERVIZIO STRANIERO</b></p>`
+      )
+    ).catch(e => console.log("Nota email final doc:", e.message));
+
+    res.json({ success: true, doc: docEntry });
+  });
 });
 
 // Admin: Confirm payment approval
